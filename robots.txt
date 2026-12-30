@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sg3773935-lang.github.io/altteul-seoul-hub/sitemap.xml
