@@ -137,6 +137,8 @@
   function judge(s) {
     var lgOnly = s.state === "device";
     var r = { state: s.state, id: s.id, sim: s.sim, lgOnly: lgOnly };
+    var visitOnly = s.id === "temp" || s.id === "foreign" || s.id === "minor";
+    r.visitOnly = visitOnly;
 
     /* 가능 망 */
     if (lgOnly) {
@@ -153,7 +155,9 @@
 
     /* 유심 */
     var needUsim = lgOnly ? "LG U+ 모두의 원칩" : "KT 바로유심 또는 LG U+ 모두의 원칩";
-    if (s.sim === "kt") {
+    if (visitOnly) {
+      r.usim = "방문개통은 유심 준비 없이 가능 (유심을 따로 챙기지 않아도 돼요)";
+    } else if (s.sim === "kt") {
       if (lgOnly) {
         r.usim = "KT 바로유심은 LG U+망에 쓸 수 없어요 → LG U+ 모두의 원칩으로 준비";
         r.usimWarn = true;
@@ -166,18 +170,38 @@
       r.usim = "유심 없음 → 방문개통은 유심 준비 없이 가능 / 비대면은 " + needUsim + " 준비";
     }
 
-    /* 개통 방법 */
-    if (s.id === "none") {
-      r.path = "방문개통(예약 후 방문) — 본인확인 수단이 준비되면 비대면 셀프개통도 가능해요";
+    /* 개통 방법 — 2027-01-01 확정 기준 */
+    if (s.id === "temp") {
+      r.path = "방문개통만 가능 — 임시신분증은 비대면 셀프개통 불가 · 100% 사전예약제";
+    } else if (s.id === "foreign") {
+      r.path = "방문개통 필수 — 외국인등록증 또는 여권 지참 · 100% 사전예약제";
+    } else if (s.id === "minor") {
+      r.path = "방문개통 필수 — 부모님 동행 + 법정대리인 신분증 + 가족관계증명서 필참 · 100% 사전예약제";
+    } else if (s.id === "mobile") {
+      r.path = "비대면 셀프개통만 가능 — 행정안전부 모바일 신분증(방문개통에서는 사용 불가) · 앤플랫폼 홈페이지는 담당자 승인 없이 첫 충전이면 끝!";
+    } else if (s.id === "card") {
+      r.path = "비대면 셀프개통 가능 — 실물 신분증 + 안면인증 · 앤플랫폼 홈페이지는 담당자 승인 없이 첫 충전이면 끝! (방문개통도 가능)";
     } else {
-      r.path = "비대면 셀프개통 가능 — 앤플랫폼 홈페이지는 담당자 승인 없이 신청 완료 → 바로 첫 충전이면 끝!";
+      r.path = "방문개통(실물 신분증 또는 임시신분증) 또는 준비 후 비대면 셀프개통";
     }
 
     /* 결과 제목·태그 */
-    if (s.id === "none") {
+    if (s.id === "temp") {
+      r.tagClass = "result-tag--warn";
+      r.tag = "방문개통만 가능";
+      r.title = "임시신분증은 방문개통으로만 가능해요";
+    } else if (s.id === "foreign") {
+      r.tagClass = "result-tag--warn";
+      r.tag = "방문개통 필수";
+      r.title = "외국인은 방문개통으로 진행해요 — 외국인등록증 또는 여권";
+    } else if (s.id === "minor") {
+      r.tagClass = "result-tag--warn";
+      r.tag = "방문개통 필수";
+      r.title = "미성년자는 부모님 동반 방문개통으로 진행해요";
+    } else if (s.id === "none") {
       r.tagClass = "result-tag--warn";
       r.tag = "신분증 준비 필요";
-      r.title = "본인확인 수단만 준비되면 비대면으로 바로 개통돼요";
+      r.title = "방문개통으로 바로 하거나, 준비되면 비대면으로 개통돼요";
     } else if (lgOnly && s.sim === "kt") {
       r.tagClass = "result-tag--warn";
       r.tag = "유심 교체 필요";
@@ -213,16 +237,34 @@
     } else {
       notes.push("미납이 없으면 KT망·LG U+망 어느 쪽이든 유심만 맞추면 돼요.");
     }
+    var hapNote = "비대면 개통은 개통 해피콜(1899-7700) 대상이에요. 첫 충전하면 받기 전에도 바로 사용할 수 있고, 다음 영업일 15시까지 꼭 받아 주세요(미수신 시 일시정지·해지).";
     if (s.id === "mobile") {
-      notes.push("행안부 모바일 신분증은 본인 명의 스마트폰과 국내 통신 본인확인이 있어야 발급돼요.");
+      notes.push("행정안전부 모바일 신분증은 비대면 셀프개통 전용이에요. 방문개통에서는 쓸 수 없어요.");
+      notes.push(hapNote);
+    }
+    if (s.id === "card") {
+      notes.push("실물 신분증 원본 + 안면인증은 비대면 셀프개통과 방문개통 모두 가능해요.");
+      notes.push(hapNote);
+    }
+    if (s.id === "temp") {
+      notes.push("임시신분증은 방문개통에서만 가능해요(비대면 불가). 방문개통은 개통 해피콜 없음 — 현장에서 본인 확인·첫 충전하면 바로 사용해요.");
+    }
+    if (s.id === "foreign") {
+      notes.push("외국인은 방문개통 필수예요. 외국인등록증 또는 여권을 챙겨 주세요. 방문개통은 개통 해피콜 없음 — 현장에서 본인 확인·첫 충전하면 바로 사용해요.");
+    }
+    if (s.id === "minor") {
+      notes.push("미성년자는 방문개통 필수예요. 부모님 동행 + 법정대리인 신분증 + 가족관계증명서를 꼭 챙겨 주세요. 방문개통은 개통 해피콜 없음 — 현장에서 본인 확인·첫 충전하면 바로 사용해요.");
     }
     if (s.id === "none") {
-      notes.push("준비물은 실물 신분증 원본 또는 행안부 모바일 신분증 중 하나예요. 가족·위임장 포함 대리인 개통은 불가해요.");
+      notes.push("준비물 — 비대면은 실물 신분증 원본+안면인증 또는 행안부 모바일 신분증(임시신분증 불가), 방문개통은 실물 신분증 또는 임시신분증(행안부 모바일 신분증 불가)이면 돼요. 가족·위임장 포함 대리인 개통은 불가해요.");
     }
-    if (lgOnly && s.sim === "kt") {
+    if (visitOnly) {
+      notes.push("방문 희망일·시간을 카톡으로 예약해 주세요(평일 10:00~19:30 · 토 10:00~18:00, 일요일 불가 · 100% 사전예약제).");
+    }
+    if (lgOnly && s.sim === "kt" && !visitOnly) {
       notes.push("유심은 망 전용이라 KT 바로유심을 LG U+망에 쓸 수 없어요. LG U+ 모두의 원칩을 준비해 주세요.");
     }
-    if (s.sim === "none" && s.id !== "none") {
+    if (s.sim === "none" && s.id !== "none" && !visitOnly) {
       notes.push("비대면 셀프개통은 망에 맞는 유심을 준비한 뒤, 개통 완료 후 유심을 장착하고 전원을 껐다 켜요.");
     }
     r.note = notes.join(" ");
@@ -253,16 +295,21 @@
     usim.textContent = r.usim;
     path.textContent = r.path;
     note.textContent = r.note;
-    if (kakao) kakao.textContent = "💬 이 조건으로 카톡 문의하기";
+    if (kakao) kakao.textContent = r.visitOnly ? "🗓️ 이 조건으로 방문예약 문의하기" : "💬 이 조건으로 카톡 문의하기";
     if (self) {
-      self.textContent = r.selfLabel;
-      self.setAttribute("href", r.selfHref);
-      if (r.selfHref.indexOf("http") === 0) {
-        self.setAttribute("target", "_blank");
-        self.setAttribute("rel", "noopener");
+      if (r.visitOnly) {
+        self.style.display = "none";
       } else {
-        self.removeAttribute("target");
-        self.removeAttribute("rel");
+        self.style.display = "";
+        self.textContent = r.selfLabel;
+        self.setAttribute("href", r.selfHref);
+        if (r.selfHref.indexOf("http") === 0) {
+          self.setAttribute("target", "_blank");
+          self.setAttribute("rel", "noopener");
+        } else {
+          self.removeAttribute("target");
+          self.removeAttribute("rel");
+        }
       }
     }
     resultEl.classList.add("is-on");
